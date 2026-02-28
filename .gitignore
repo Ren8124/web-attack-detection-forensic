@@ -1,0 +1,86 @@
+# ===============================
+# Python
+# ===============================
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# Python packaging
+build/
+dist/
+*.egg-info/
+
+# ===============================
+# Environment Variables (IMPORTANT)
+# ===============================
+.env
+.env.*
+*.env
+
+# ===============================
+# Logs & Forensic Outputs
+# ===============================
+*.log
+logs/
+forensic_logs/
+output/
+reports/
+
+# ===============================
+# Node (if frontend present)
+# ===============================
+node_modules/
+.next/
+out/
+npm-debug.log*
+yarn-error.log*
+
+# ===============================
+# IDE / Editor
+# ===============================
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ===============================
+# OS Files
+# ===============================
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ===============================
+# Cache
+# ===============================
+.cache/
+pytest_cache/
+.mypy_cache/
+
+# ===============================
+# Security Sensitive Files
+# ===============================
+*.pem
+*.key
+*.crt
+*.pfx
+secrets.json
+credentials.json
+
+# ===============================
+# Temporary files
+# ===============================
+*.tmp
+*.temp
+*.bak
+
+exports/
+*.csv

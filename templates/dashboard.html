@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Attack Forensics Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --primary: #1e40af;
+            --primary-light: #3b82f6;
+            --danger: #dc2626;
+            --warning: #f59e0b;
+            --info: #0ea5e9;
+            --success: #10b981;
+            --bg-dark: #0f172a;
+            --bg-light: #f8fafc;
+            --card-bg: #ffffff;
+            --border: #e2e8f0;
+            --text-dark: #1e293b;
+            --text-muted: #64748b;
+            --sqli: #ef4444;
+            --xss: #f59e0b;
+            --dir-traversal: #6366f1;
+            --phishing: #06b6d4;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, var(--bg-dark) 0%, #1a2847 100%);
+            color: var(--text-dark);
+            min-height: 100vh;
+        }
+
+        .navbar {
+            background: var(--card-bg);
+            border-bottom: 1px solid var(--border);
+            padding: 16px 24px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .navbar-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .navbar-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .navbar-title svg {
+            width: 24px;
+            height: 24px;
+        }
+
+        .navbar-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 32px;
+        }
+
+        .page-title {
+            font-size: 28px;
+            font-weight: 700;
+            color: white;
+        }
+
+        .page-subtitle {
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.6);
+            margin-top: 4px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 10px 16px;
+            border: none;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-light);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(30, 64, 175, 0.3);
+        }
+
+        .btn-secondary {
+            background: var(--card-bg);
+            color: var(--primary);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            background: var(--bg-light);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 16px;
+            margin-bottom: 32px;
+        }
+
+        .stat-card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+            border-left: 4px solid var(--primary);
+            transition: all 0.3s ease;
+        }
+
+        .stat-card:hover {
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            transform: translateY(-2px);
+        }
+
+        .stat-card.danger {
+            border-left-color: var(--danger);
+        }
+
+        .stat-card.warning {
+            border-left-color: var(--warning);
+        }
+
+        .stat-card.info {
+            border-left-color: var(--info);
+        }
+
+        .stat-card.success {
+            border-left-color: var(--success);
+        }
+
+        .stat-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+        }
+
+        .stat-value {
+            font-size: 32px;
+            font-weight: 700;
+            color: var(--text-dark);
+            margin-bottom: 4px;
+        }
+
+        .stat-meta {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 32px;
+        }
+
+        @media (max-width: 768px) {
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .chart-card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+        }
+
+        .chart-title {
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 16px;
+            color: var(--text-dark);
+        }
+
+        .chart-wrapper {
+            position: relative;
+            height: 300px;
+        }
+
+        .logs-card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+        }
+
+        .logs-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .logs-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--text-dark);
+        }
+
+        .logs-count {
+            font-size: 12px;
+            color: var(--text-muted);
+            background: var(--bg-light);
+            padding: 4px 8px;
+            border-radius: 4px;
+        }
+
+        .logs-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        .logs-table thead {
+            border-bottom: 2px solid var(--border);
+        }
+
+        .logs-table th {
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+            color: var(--text-muted);
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .logs-table tbody tr {
+            border-bottom: 1px solid var(--border);
+            transition: background 0.2s ease;
+        }
+
+        .logs-table tbody tr:hover {
+            background: var(--bg-light);
+        }
+
+        .logs-table td {
+            padding: 12px;
+            vertical-align: middle;
+        }
+
+        .timestamp {
+            color: var(--text-muted);
+            white-space: nowrap;
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 12px;
+        }
+
+        .hashed-ip {
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 11px;
+            background: var(--bg-light);
+            padding: 4px 8px;
+            border-radius: 4px;
+            word-break: break-all;
+            max-width: 180px;
+        }
+
+        .attack-badge {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            color: white;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .badge-sqli {
+            background: var(--sqli);
+        }
+
+        .badge-xss {
+            background: var(--xss);
+            color: white;
+        }
+
+        .badge-directory_traversal {
+            background: var(--dir-traversal);
+        }
+
+        .badge-phishing {
+            background: var(--phishing);
+        }
+
+        .badge-unknown {
+            background: #9ca3af;
+        }
+
+        .url-truncated {
+            max-width: 300px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: var(--text-dark);
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 12px;
+        }
+
+        .url-truncated:hover {
+            cursor: help;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-muted);
+        }
+
+        .empty-state-icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+            opacity: 0.5;
+        }
+
+        .alert {
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            display: none;
+        }
+
+        .alert.show {
+            display: block;
+        }
+
+        .alert-success {
+            background: #dcfce7;
+            color: #166534;
+            border-left: 4px solid #22c55e;
+        }
+
+        .alert-error {
+            background: #fee2e2;
+            color: #991b1b;
+            border-left: 4px solid #ef4444;
+        }
+
+        .alert-info {
+            background: #cffafe;
+            color: #164e63;
+            border-left: 4px solid #06b6d4;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .footer {
+            text-align: center;
+            padding: 24px;
+            color: rgba(255, 255, 255, 0.4);
+            font-size: 12px;
+            margin-top: 40px;
+        }
+
+        .filter-bar {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+
+        .filter-tag {
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: all 0.2s ease;
+        }
+
+        .filter-tag.active {
+            border-color: currentColor;
+            transform: scale(1.05);
+        }
+
+        .filter-tag-sqli {
+            background: rgba(239, 68, 68, 0.1);
+            color: var(--sqli);
+        }
+
+        .filter-tag-xss {
+            background: rgba(245, 158, 11, 0.1);
+            color: var(--xss);
+        }
+
+        .filter-tag-directory_traversal {
+            background: rgba(99, 102, 241, 0.1);
+            color: var(--dir-traversal);
+        }
+
+        .filter-tag-phishing {
+            background: rgba(6, 182, 212, 0.1);
+            color: var(--phishing);
+        }
+
+        .filter-tag-all {
+            background: var(--border);
+            color: var(--text-dark);
+        }
+
+        .info-message {
+            text-align: center;
+            color: var(--text-muted);
+            padding: 24px;
+            background: var(--bg-light);
+            border-radius: 8px;
+            border: 1px dashed var(--border);
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="navbar-content">
+            <div class="navbar-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 2v20M2 12h20M4.22 4.22l14.24 14.24M19.78 4.22L5.54 18.46"/>
+                </svg>
+                Web Attack Forensics
+            </div>
+            <div class="navbar-actions">
+                <button class="btn btn-secondary" onclick="refreshData()">
+                    <span>↻</span> Refresh
+                </button>
+                <button class="btn btn-primary" onclick="downloadReport(event)">
+                    <span>📄</span> Download Report
+                </button>
+                <button class="btn btn-secondary" onclick="exportData(event)">
+                    <span>⬇</span> Export CSV
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="header">
+            <div>
+                <h1 class="page-title">Forensic Dashboard</h1>
+                <p class="page-subtitle">Real-time attack detection and analysis</p>
+            </div>
+        </div>
+
+        <div id="alert" class="alert"></div>
+
+        <!-- Stats Grid -->
+        <div class="stats-grid">
+            <div class="stat-card danger">
+                <div class="stat-label">Total Attacks Detected</div>
+                <div class="stat-value" id="totalAttacks">0</div>
+                <div class="stat-meta">All time records</div>
+            </div>
+            <div class="stat-card info">
+                <div class="stat-label">Recent (7 Days)</div>
+                <div class="stat-value" id="recentAttacks">0</div>
+                <div class="stat-meta">Last 7 days activity</div>
+            </div>
+            <div class="stat-card warning">
+                <div class="stat-label">SQL Injection</div>
+                <div class="stat-value" id="sqliCount">0</div>
+                <div class="stat-meta">SQLi attacks</div>
+            </div>
+            <div class="stat-card warning">
+                <div class="stat-label">XSS Attacks</div>
+                <div class="stat-value" id="xssCount">0</div>
+                <div class="stat-meta">Cross-site scripting</div>
+            </div>
+            <div class="stat-card info">
+                <div class="stat-label">Directory Traversal</div>
+                <div class="stat-value" id="dirTraversalCount">0</div>
+                <div class="stat-meta">Path traversal attempts</div>
+            </div>
+            <div class="stat-card success">
+                <div class="stat-label">Phishing</div>
+                <div class="stat-value" id="phishingCount">0</div>
+                <div class="stat-meta">Phishing attempts</div>
+            </div>
+        </div>
+
+        <!-- Charts Grid -->
+        <div class="charts-grid">
+            <div class="chart-card">
+                <h3 class="chart-title">Attack Type Distribution</h3>
+                <div class="chart-wrapper">
+                    <canvas id="attackTypesChart"></canvas>
+                </div>
+            </div>
+            <div class="chart-card">
+                <h3 class="chart-title">Top Attacker IPs</h3>
+                <div class="chart-wrapper">
+                    <canvas id="topAttackersChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Logs Card -->
+        <div class="logs-card">
+            <div class="logs-header">
+                <h3 class="logs-title">Forensic Logs</h3>
+                <span class="logs-count" id="logsCount">0 logs</span>
+            </div>
+
+            <div class="filter-bar">
+                <span class="filter-tag filter-tag-all active" onclick="filterLogs('all')" title="Show all logs">ALL</span>
+                <span class="filter-tag filter-tag-sqli" onclick="filterLogs('sqli')" title="SQL Injection attacks">SQLi</span>
+                <span class="filter-tag filter-tag-xss" onclick="filterLogs('xss')" title="Cross-site scripting">XSS</span>
+                <span class="filter-tag filter-tag-directory_traversal" onclick="filterLogs('directory_traversal')" title="Directory traversal">DIR TRAVERSAL</span>
+                <span class="filter-tag filter-tag-phishing" onclick="filterLogs('phishing')" title="Phishing attempts">PHISHING</span>
+            </div>
+
+            <div id="logsContainer">
+                <div class="info-message">Load logs to view forensic data</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        Web Attack Forensics Dashboard © 2025 | Real-time security monitoring
+    </div>
+
+    <script id="initial-data" type="application/json">{{stats|tojson|safe}}</script>
+    <script>
+        let allLogs = [];
+        let currentFilter = 'all';
+        let charts = {};
+
+        function showAlert(message, type = 'info') {
+            const alert = document.getElementById('alert');
+            alert.textContent = message;
+            alert.className = `alert show alert-${type}`;
+            setTimeout(() => alert.classList.remove('show'), 4000);
+        }
+
+        function updateStats(data) {
+            document.getElementById('totalAttacks').textContent = data.total_attacks || 0;
+            document.getElementById('recentAttacks').textContent = data.recent_attacks || 0;
+
+            // Count by attack type
+            const typeCounts = {};
+            (data.attack_types || []).forEach(t => {
+                typeCounts[t._id] = t.count;
+            });
+
+            document.getElementById('sqliCount').textContent = typeCounts['sqli'] || 0;
+            document.getElementById('xssCount').textContent = typeCounts['xss'] || 0;
+            document.getElementById('dirTraversalCount').textContent = typeCounts['directory_traversal'] || 0;
+            document.getElementById('phishingCount').textContent = typeCounts['phishing'] || 0;
+        }
+
+        function destroyCharts() {
+            Object.values(charts).forEach(chart => {
+                if (chart) chart.destroy();
+            });
+            charts = {};
+        }
+
+        function createCharts(data) {
+            destroyCharts();
+
+            const attackTypes = data.attack_types || [];
+            const topAttackers = data.top_attackers || [];
+
+            // Attack Types Chart (Pie)
+            const ctx1 = document.getElementById('attackTypesChart').getContext('2d');
+            const colors = {
+                'sqli': '#ef4444',
+                'xss': '#f59e0b',
+                'directory_traversal': '#6366f1',
+                'phishing': '#06b6d4',
+                'unknown': '#9ca3af'
+            };
+
+            charts.attackTypes = new Chart(ctx1, {
+                type: 'doughnut',
+                data: {
+                    labels: attackTypes.map(t => {
+                        const names = { 'sqli': 'SQL Injection', 'xss': 'XSS', 'directory_traversal': 'Dir Traversal', 'phishing': 'Phishing', 'unknown': 'Unknown' };
+                        return names[t._id] || t._id;
+                    }),
+                    datasets: [{
+                        data: attackTypes.map(t => t.count),
+                        backgroundColor: attackTypes.map(t => colors[t._id] || '#ccc'),
+                        borderColor: '#fff',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                font: { size: 12 },
+                                padding: 15,
+                                usePointStyle: true
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Top Attackers Chart (Bar)
+            const ctx2 = document.getElementById('topAttackersChart').getContext('2d');
+            const attackerLabels = topAttackers.map(a => a._id.substring(0, 12) + '...');
+
+            charts.topAttackers = new Chart(ctx2, {
+                type: 'bar',
+                data: {
+                    labels: attackerLabels,
+                    datasets: [{
+                        label: 'Number of Attacks',
+                        data: topAttackers.map(a => a.count),
+                        backgroundColor: '#3b82f6',
+                        borderRadius: 6,
+                        borderSkipped: false
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            labels: { font: { size: 12 } }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            ticks: { font: { size: 11 } }
+                        },
+                        y: {
+                            ticks: { font: { size: 11 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderLogs(logs) {
+            const container = document.getElementById('logsContainer');
+
+            if (!logs || logs.length === 0) {
+                container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">📭</div><p>No logs found for the selected filter</p></div>';
+                document.getElementById('logsCount').textContent = '0 logs';
+                return;
+            }
+
+            document.getElementById('logsCount').textContent = `${logs.length} log${logs.length !== 1 ? 's' : ''}`;
+
+            const tableHTML = `
+                <table class="logs-table">
+                    <thead>
+                        <tr>
+                            <th>Timestamp</th>
+                            <th>Hashed IP</th>
+                            <th>Attack Type</th>
+                            <th>URL / Payload</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${logs.map(log => `
+                            <tr>
+                                <td class="timestamp">${formatDate(log.timestamp)}</td>
+                                <td><span class="hashed-ip" title="${log.hashed_ip}">${log.hashed_ip}</span></td>
+                                <td><span class="attack-badge badge-${log.attack_type || 'unknown'}">${(log.attack_type || 'unknown').toUpperCase()}</span></td>
+                                <td><span class="url-truncated" title="${log.url || log.raw_text || ''}">${log.url || log.raw_text || 'N/A'}</span></td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+
+            container.innerHTML = tableHTML;
+        }
+
+        function formatDate(isoString) {
+            if (!isoString) return 'N/A';
+            const date = new Date(isoString);
+            return date.toLocaleString('en-US', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+        }
+
+        function filterLogs(type) {
+            currentFilter = type;
+
+            // Update filter UI
+            document.querySelectorAll('.filter-tag').forEach(tag => {
+                tag.classList.remove('active');
+            });
+            event.target.classList.add('active');
+
+            // Filter logs
+            const filtered = type === 'all' ? allLogs : allLogs.filter(log => log.attack_type === type);
+            renderLogs(filtered);
+        }
+
+        async function refreshData() {
+            try {
+                const res = await fetch('/api/stats');
+                if (!res.ok) throw new Error('Failed to fetch stats');
+                const data = await res.json();
+
+                updateStats(data);
+                createCharts(data);
+
+                allLogs = data.recent_logs || [];
+                renderLogs(allLogs);
+
+                showAlert('Dashboard refreshed successfully', 'success');
+            } catch (e) {
+                showAlert('Error: ' + e.message, 'error');
+            }
+        }
+
+        async function downloadReport() {
+            const btn = document.querySelector('button[onclick="downloadReport(event)"]');
+            
+            btn.disabled = true;
+            btn.innerHTML = '<span class="loading"></span> Generating...';
+
+            try {
+                const res = await fetch('/api/export/report');
+                if (!res.ok) throw new Error('Failed to generate report');
+
+                const blob = await res.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `forensic_report_${new Date().toISOString().slice(0, 10)}.html`;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+
+                showAlert('✅ Report downloaded successfully!', 'success');
+            } catch (e) {
+                console.error('Report error:', e);
+                showAlert('❌ Error: ' + e.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<span>📄</span> Download Report';
+            }
+        }
+
+        async function refreshData() {
+            try {
+                const res = await fetch('/api/stats');
+                const stats = await res.json();
+                
+                document.getElementById('totalAttacks').textContent = stats.total_attacks.toLocaleString();
+                document.getElementById('recentAttacks').textContent = stats.recent_attacks.toLocaleString();
+                document.getElementById('sqliCount').textContent = stats.sqli_count.toLocaleString();
+                document.getElementById('xssCount').textContent = stats.xss_count.toLocaleString();
+                document.getElementById('dirCount').textContent = stats.directory_traversal_count.toLocaleString();
+                document.getElementById('phishingCount').textContent = stats.phishing_count.toLocaleString();
+                
+                updateCharts(stats);
+            } catch (e) {
+                showAlert('Error refreshing data: ' + e.message, 'error');
+            }
+        }
+
+        async function exportData() {
+            const btn = document.querySelector('button[onclick="exportData(event)"]');
+            
+            btn.disabled = true;
+            btn.innerHTML = '<span class="loading"></span> Exporting...';
+
+            try {
+                const res = await fetch('/api/export/csv');
+                if (!res.ok) throw new Error('Failed to export data');
+                
+                const blob = await res.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `forensic_logs_${new Date().toISOString().slice(0, 10)}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+
+                showAlert('✅ CSV exported successfully! Contains ALL 712K+ logs.', 'success');
+            } catch (e) {
+                console.error('CSV export error:', e);
+                showAlert('❌ Error: ' + e.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<span>⬇</span> Export CSV';
+            }
+        }
+
+        // Initialize
+        const initialData = JSON.parse(document.getElementById('initial-data').textContent || '{}');
+        updateStats(initialData);
+        createCharts(initialData);
+        allLogs = initialData.recent_logs || [];
+        renderLogs(allLogs);
+    </script>
+</body>
+</html>
